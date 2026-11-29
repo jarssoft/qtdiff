@@ -4,24 +4,34 @@
 #include <QStringList>
 #include <QElapsedTimer>
 
+#include <cstdio>
 #include <cstdlib>
 
-static const int colorCount = 5;
+static const int sequenceCount = 2;
+static const int maxColorCount = 5;
 
-static const int sequenceColors[colorCount][3] = {
-    {180, 155, 136},
-
-    //Keltainen
-    //{100, 90, 41},
-    //{244, 242, 125},
-
-    //Sininen
-    {28, 40, 61},
-    {77, 95, 136},
-    {143, 162, 204},
-
-    {180, 155, 136},
+static const int sequenceColors[sequenceCount][maxColorCount][4] = {
+    {
+        //Keltainen
+        {180, 155, 136, 0},
+        {100, 90, 41, 20},
+        {244, 242, 125, 20},
+        {180, 155, 136, 20},
+        {180, 155, 136, 20}
+    },
+    {
+        //Sininen
+        {180, 155, 136, 0},
+        {28, 40, 61, 5},
+        {77, 95, 136, 5},
+        {143, 162, 204, 5},
+        {180, 155, 136, 5}
+    }
 };
+
+static const int sequenceLengths[sequenceCount] = {4, 5};
+
+static const int lengthWeight = 20;
 
 int main(int argc, char *argv[])
 {
@@ -48,7 +58,7 @@ int main(int argc, char *argv[])
 
     QImage result(inputRgb.size(), QImage::Format_RGB32);
 
-    const int markThreshold = 2500;
+    const int markThreshold = 6000;
 
     QElapsedTimer iterationTimer;
     iterationTimer.start();
@@ -57,53 +67,68 @@ int main(int argc, char *argv[])
         const QRgb *rowInput = reinterpret_cast<const QRgb *>(inputRgb.constScanLine(y));
         QRgb *rowResult = reinterpret_cast<QRgb *>(result.scanLine(y));
 
-        bool has[colorCount] = {};
-        int savedDistance[colorCount] = {};
+        bool has[sequenceCount][maxColorCount] = {};
+        int savedDistance[sequenceCount][maxColorCount] = {};
+        int savedX[sequenceCount][maxColorCount] = {};
 
         for (int x = 0; x < inputRgb.width(); ++x) {
             const int red = qRed(rowInput[x]);
             const int green = qGreen(rowInput[x]);
             const int blue = qBlue(rowInput[x]);
 
-            for (int c = 0; c < colorCount; ++c) {
-                if (has[c]) {
-                    savedDistance[c]+=10;
-                }
-            }
-
             rowResult[x] = rowInput[x];
 
-            for (int c = colorCount - 1; c >= 0; --c) {
-                const bool prefixOk = (c == 0) || has[c - 1];
+            for (int s = 0; s < sequenceCount; ++s) {
+                for (int c = sequenceLengths[s] - 1; c >= 0; --c) {
+                    const bool prefixOk = (c == 0) || has[s][c - 1];
 
-                if (!prefixOk) {
-                    continue;
-                }
+                    if (!prefixOk) {
+                        continue;
+                    }
 
-                const int prefix = (c == 0) ? 0 : savedDistance[c - 1];
+                    const int prefix = (c == 0) ? 0 : savedDistance[s][c - 1];
 
-                if (prefix >= markThreshold) {
-                    continue;
-                }
+                    if (prefix >= markThreshold) {
+                        continue;
+                    }
 
-                const int dr = red - sequenceColors[c][0];
-                const int dg = green - sequenceColors[c][1];
-                const int db = blue - sequenceColors[c][2];
-                const int candidate = prefix + dr * dr + dg * dg + db * db;
+                    const int lengthDiff = (c == 0) ? 0
+                                                    : x - savedX[s][c - 1] - sequenceColors[s][c][3];
+                    const int lengthCost = lengthWeight * lengthDiff * lengthDiff;
 
-                if (!has[c] || candidate < savedDistance[c]) {
-                    has[c] = true;
-                    savedDistance[c] = candidate;
+                    const int dr = red - sequenceColors[s][c][0];
+                    const int dg = green - sequenceColors[s][c][1];
+                    const int db = blue - sequenceColors[s][c][2];
+                    const int candidate = prefix + lengthCost + dr * dr + dg * dg + db * db;
 
-                    if (c == colorCount - 1 && candidate < markThreshold) {
-                        rowResult[x] = qRgb(255, 0, 0);
+                    const bool slide = (c == 0) && has[s][0] && sequenceLengths[s] > 1
+                                       && candidate < (markThreshold/(sequenceLengths[s]+7))
+                                       && dr * dr + dg * dg + db * db
+                                              < (red - sequenceColors[s][1][0]) * (red - sequenceColors[s][1][0])
+                                                    + (green - sequenceColors[s][1][1]) * (green - sequenceColors[s][1][1])
+                                                    + (blue - sequenceColors[s][1][2]) * (blue - sequenceColors[s][1][2]);
 
-                        for (int k = 0; k < colorCount; ++k) {
-                            has[k] = false;
-                            savedDistance[k] = 0;
+                    if (!has[s][c] || candidate < savedDistance[s][c] || slide) {
+                        has[s][c] = true;
+                        savedDistance[s][c] = candidate;
+                        savedX[s][c] = x;
+
+                        if (c == sequenceLengths[s] - 1 && candidate < markThreshold) {
+                            for (int k = 0; k < sequenceLengths[s] - 1; ++k) {
+                                rowResult[savedX[s][k]] = qRgb(0, 255, 0);
+                                std::printf("%d %d\n", savedX[s][k], y);
+                            }
+
+                            rowResult[x] = qRgb(255, 0, 0);
+                            std::printf("%d %d\n", x, y);
+
+                            for (int k = 0; k < sequenceLengths[s]; ++k) {
+                                has[s][k] = false;
+                                savedDistance[s][k] = 0;
+                            }
+
+                            break;
                         }
-
-                        break;
                     }
                 }
             }
