@@ -103,10 +103,7 @@ int main(int argc, char *argv[])
 
                     const bool slide = (c == 0) && has[s][0] && sequenceLengths[s] > 1
                                        && candidate < (markThreshold/(sequenceLengths[s]+7))
-                                       && dr * dr + dg * dg + db * db
-                                              < (red - sequenceColors[s][1][0]) * (red - sequenceColors[s][1][0])
-                                                    + (green - sequenceColors[s][1][1]) * (green - sequenceColors[s][1][1])
-                                                    + (blue - sequenceColors[s][1][2]) * (blue - sequenceColors[s][1][2]);
+                                       ;
 
                     if (!has[s][c] || candidate < savedDistance[s][c] || slide) {
                         has[s][c] = true;
