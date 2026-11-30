@@ -101,9 +101,8 @@ int main(int argc, char *argv[])
                     const int db = blue - sequenceColors[s][c][2];
                     const int candidate = prefix + lengthCost + dr * dr + dg * dg + db * db;
 
-                    const bool slide = (c == 0) && has[s][0] && sequenceLengths[s] > 1
-                                       && candidate < (markThreshold/(sequenceLengths[s]+7))
-                                       ;
+                    const bool slide = (c == 0) && sequenceLengths[s] > 1
+                                       && candidate < markThreshold / (sequenceLengths[s] + 7);
 
                     if (!has[s][c] || candidate < savedDistance[s][c] || slide) {
                         has[s][c] = true;
