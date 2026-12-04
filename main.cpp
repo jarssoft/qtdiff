@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+//
+
 static int clamp255(int value)
 {
     return std::min(255, std::max(0, value));
